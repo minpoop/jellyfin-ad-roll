@@ -1,0 +1,71 @@
+# Builds the plugin when you push a tag like v1.0.0, attaches the zip to a
+# GitHub release, and adds that version to manifest.json on main.
+name: Release plugin
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  # Jellyfin version the plugin is built for. 10.11 needs net9.0 changes too (see README).
+  TARGET_ABI: '10.10.0.0'
+  DOTNET_VERSION: '8.0.x'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Version from tag
+        id: v
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          IFS=. read -r a b c d <<< "$TAG"
+          echo "version=${a:-0}.${b:-0}.${c:-0}.${d:-0}" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          V=${{ steps.v.outputs.version }}
+          dotnet publish Jellyfin.Plugin.AdRoll.csproj -c Release -o out \
+            -p:Version=$V -p:AssemblyVersion=$V -p:FileVersion=$V
+
+      - name: Package
+        id: pkg
+        run: |
+          ZIP="ad-roll_${{ steps.v.outputs.version }}.zip"
+          (cd out && zip "../$ZIP" Jellyfin.Plugin.AdRoll.dll)
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "md5=$(md5sum "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.pkg.outputs.zip }}
+
+      - name: Update manifest.json
+        run: |
+          python3 .github/update_manifest.py \
+            --version "${{ steps.v.outputs.version }}" \
+            --checksum "${{ steps.pkg.outputs.md5 }}" \
+            --url "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/${{ steps.pkg.outputs.zip }}" \
+            --abi "$TARGET_ABI" \
+            --owner "${{ github.repository_owner }}" \
+            --changelog "Release ${{ github.ref_name }}"
+
+      - name: Commit manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Add ${{ github.ref_name }} to manifest" || exit 0
+          git push origin main

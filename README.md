@@ -1,0 +1,105 @@
+# Ad Roll: a Jellyfin plugin
+
+Plays short ads that you supply:
+
+- **Pre-roll:** before movies and/or TV episodes.
+- **Mid-roll:** halfway through each TV episode, and every 30 minutes in movies
+  (the interval can be changed).
+
+Ads rotate in a shuffled order, and every ad plays once before any ad repeats.
+
+## 1. Prepare your ads
+
+- Put the video files (.mp4, .mkv, .webm, .mov, .m4v, .avi or .ts) directly in
+  one folder on the server, e.g. `/media/ads`.
+- Make each ad 10 seconds long. To trim a clip with ffmpeg:
+
+      ffmpeg -i input.mp4 -t 10 -c:v libx264 -c:a aac ad01.mp4
+
+## 2. Add the ad folder as a library (needed for mid-rolls)
+
+Mid-roll ads are sent to the player as library items, so Jellyfin has to know
+about them:
+
+1. Dashboard → Libraries → Add Media Library.
+2. Content type: **Home Videos and Photos**. Folder: your ad folder. Name it "Ads".
+3. Give every user access to it (Dashboard → Users → user → Access).
+4. To keep it off the home screen, each user can untick it under
+   Settings → Home → "Display in home screen".
+
+Don't use the Movies or Shows type for this library.
+
+After adding new ads, run a library scan so mid-rolls can use them.
+
+## 3. Build
+
+You need the .NET SDK that matches your Jellyfin version:
+
+| Jellyfin | .NET SDK | Edit in the .csproj |
+|----------|----------|---------------------|
+| 10.10.x  | 8.0      | as shipped |
+| 10.11.x  | 9.0      | `net9.0`, Jellyfin packages `10.11.*`, Hosting package `9.0.*`, and in `AdIntroProvider.cs` change the `using User = ...` line to `Jellyfin.Database.Implementations.Entities.User` |
+
+    dotnet publish -c Release -o out
+
+## 4. Install from your own plugin repository (recommended)
+
+This project includes a GitHub Actions workflow that builds the plugin for you.
+
+1. Create a **public** repository on GitHub (e.g. `jellyfin-ad-roll`) and push
+   this folder to it on the `main` branch. Only the code goes up: your ads
+   stay on your server.
+2. Make a release by pushing a version tag:
+
+       git tag v1.0.0
+       git push origin v1.0.0
+
+   Watch the **Actions** tab. When it finishes, there's a release with the zip,
+   and `manifest.json` on `main` lists the new version.
+3. In Jellyfin: Dashboard → Plugins → Repositories → New Repository.
+   - Name: `Ad Roll`
+   - URL: `https://raw.githubusercontent.com/<your-user>/<your-repo>/main/manifest.json`
+4. Dashboard → Plugins → Catalog → Ad Roll → Install, then restart Jellyfin.
+
+For updates, push a new tag (`v1.0.1`, …) and Jellyfin will offer the update.
+If the build fails in Actions, the log shows the compiler errors.
+
+## 4b. Install by hand (alternative)
+
+1. Create a folder in Jellyfin's plugin directory, e.g.
+   - Linux: `/var/lib/jellyfin/plugins/AdRoll_1.0.0.0/`
+   - Docker: `/config/plugins/AdRoll_1.0.0.0/`
+   - Windows: `%ProgramData%\Jellyfin\Server\plugins\AdRoll_1.0.0.0\`
+2. Copy `out/Jellyfin.Plugin.AdRoll.dll` into it.
+3. Restart Jellyfin.
+4. Dashboard → Plugins → Ad Roll: set the ad folder and the other options, then save.
+
+## How it works
+
+**Pre-roll** uses Jellyfin's intro system, which only runs when **Cinema Mode**
+is on in the client (web app: Settings → Playback → Cinema mode).
+
+**Mid-roll** doesn't need Cinema Mode. The server watches each viewer's
+playback. When they pass a break point, the server tells their player to play
+the ad and then the same video again. When the video restarts, the server
+seeks it back to where the viewer was.
+
+- Breaks fire within about 10 seconds of the break point, because that's how
+  often players report their position.
+- If a viewer resumes a video past a break point, that break is skipped.
+  Seeking past one or more breaks plays a single break.
+- No movie break starts in the last 5 minutes.
+
+## Limitations
+
+- Mid-rolls only work on clients that accept remote control from the server.
+  The web app, desktop app and official Android apps do. Clients that don't
+  just play on without ads (the server log will show a warning).
+- After the ad, the video restarts briefly at the beginning before jumping
+  back, so there is a short visible jump.
+- A mid-roll replaces the player's queue with [ad, video]. With some clients,
+  autoplay of the next episode after a break may not work.
+- Skipping: viewers press **Next** to skip an ad. Pressing **Stop** during an
+  ad stops playback.
+- No "Skip ad in 5…" countdown button. A server plugin can't draw on the
+  player screen. That would need a change in each client app.

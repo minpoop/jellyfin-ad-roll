@@ -1,0 +1,43 @@
+# Ad Roll: Jellyfin ad plugin (handoff notes)
+
+Personal Jellyfin server plugin that plays the owner's own short ads. Not for
+public distribution. Not yet compiled or tested: expect to fix build errors on
+the first `dotnet publish -c Release -o out`.
+
+## What it does
+- **Pre-roll** (`AdIntroProvider.cs`): an `IIntroProvider`, so it only runs when
+  the client has Cinema Mode on. Before Movies/Episodes.
+- **Mid-roll** (`MidRollService.cs`): an `IHostedService` registered in
+  `PluginServiceRegistrator.cs`. Watches `ISessionManager.PlaybackProgress`.
+  Break points: halfway through episodes; every N minutes in movies (default 30,
+  none in the last 5 min). At a break it sends `PlayNow [ad(s), same video]`,
+  then on PlaybackStart of that video it seeks back with `PlaystateCommand.Seek`.
+  Resuming past a break skips it; seeking past several plays one break.
+- **Rotation** (`AdRotation.cs`): shuffled queue shared by both, so no repeats
+  until every ad has played. `IsAd()` keeps ads from getting ads.
+- **Settings** (`Configuration/`): ad folder, ads per pre-roll, movie/episode
+  toggles, mid-roll toggles, movie interval, ads per break.
+
+## Decisions / constraints
+- Ads are ~10 s clips the owner supplies in one folder. Skipping = the player's
+  Next button. A "Skip in 5…" overlay needs client changes (not done).
+- Mid-rolls need the ad folder added as a **Home Videos** library with user access,
+  because PlayRequest needs item IDs (`ILibraryManager.FindByPath`).
+- Targets Jellyfin 10.10 / net8.0. For 10.11: net9.0, packages 10.11.*,
+  Hosting 9.0.*, and the `User` alias becomes
+  `Jellyfin.Database.Implementations.Entities.User`.
+- Known rough edges: brief jump to 0:00 before the seek-back; only clients that
+  accept remote control get mid-rolls; next-episode autoplay may break after a
+  mid-roll; Stop during an ad stops playback.
+- Don't download or bundle copyrighted ads (e.g. brand commercials, TV network
+  bumps). The owner adds their own files to the ad folder.
+
+## Releases / plugin repo
+- `.github/workflows/release.yml`: on tag `v*`, builds, zips the dll, makes a
+  GitHub release, and runs `.github/update_manifest.py` to add the version to
+  `manifest.json` on main (MD5 checksum, targetAbi from TARGET_ABI env).
+- Jellyfin repo URL: raw.githubusercontent.com/<user>/<repo>/main/manifest.json
+  (repo must be public).
+
+## Ideas not built yet
+- Generator for original text-on-black bump clips (ffmpeg) from typed lines.

@@ -1,0 +1,31 @@
+using MediaBrowser.Model.Plugins;
+
+namespace Jellyfin.Plugin.AdRoll.Configuration;
+
+public class PluginConfiguration : BasePluginConfiguration
+{
+    /// <summary>Folder on the server that holds the ad video files.</summary>
+    public string AdFolder { get; set; } = string.Empty;
+
+    // ---- Pre-roll (before the video) ----
+
+    /// <summary>How many ads to play before each video. 0 = off.</summary>
+    public int AdsPerPlay { get; set; } = 1;
+
+    public bool EnableForMovies { get; set; } = true;
+
+    public bool EnableForEpisodes { get; set; } = true;
+
+    // ---- Mid-roll (during the video) ----
+
+    /// <summary>Ad break halfway through each TV episode.</summary>
+    public bool MidRollEpisodes { get; set; } = true;
+
+    /// <summary>Ad breaks every N minutes in movies.</summary>
+    public bool MidRollMovies { get; set; } = true;
+
+    public int MovieIntervalMinutes { get; set; } = 30;
+
+    /// <summary>How many ads play in each mid-roll break.</summary>
+    public int AdsPerBreak { get; set; } = 1;
+}

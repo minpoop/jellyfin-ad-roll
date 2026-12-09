@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Ad Roll</title>
+</head>
+<body>
+<div id="AdRollConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <form id="AdRollConfigForm">
+                <h2>Ad Roll</h2>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="AdFolder">Ad folder</label>
+                    <input id="AdFolder" name="AdFolder" type="text" is="emby-input" />
+                    <div class="fieldDescription">Full path on the server, e.g. /media/ads. Mid-roll ads need this folder added as its own Jellyfin library.</div>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="AdsPerPlay">Pre-roll: ads before each video</label>
+                    <input id="AdsPerPlay" name="AdsPerPlay" type="number" is="emby-input" min="0" max="10" />
+                    <div class="fieldDescription">0 turns ads off.</div>
+                </div>
+
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label">
+                        <input id="EnableForMovies" type="checkbox" is="emby-checkbox" />
+                        <span>Play ads before movies</span>
+                    </label>
+                </div>
+
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label">
+                        <input id="EnableForEpisodes" type="checkbox" is="emby-checkbox" />
+                        <span>Play ads before TV episodes</span>
+                    </label>
+                </div>
+
+                <h3>Mid-roll ads (during the video)</h3>
+
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label">
+                        <input id="MidRollEpisodes" type="checkbox" is="emby-checkbox" />
+                        <span>Ad break halfway through TV episodes</span>
+                    </label>
+                </div>
+
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label">
+                        <input id="MidRollMovies" type="checkbox" is="emby-checkbox" />
+                        <span>Ad breaks during movies</span>
+                    </label>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="MovieIntervalMinutes">Minutes between movie ad breaks</label>
+                    <input id="MovieIntervalMinutes" type="number" is="emby-input" min="5" max="180" />
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="AdsPerBreak">Ads per mid-roll break</label>
+                    <input id="AdsPerBreak" type="number" is="emby-input" min="1" max="10" />
+                </div>
+
+                <div>
+                    <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                        <span>Save</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        var AdRollConfig = { pluginUniqueId: '84a90dcf-3d6b-4588-ba8f-dd7730cdf42d' };
+
+        document.querySelector('#AdRollConfigPage').addEventListener('pageshow', function () {
+            Dashboard.showLoadingMsg();
+            ApiClient.getPluginConfiguration(AdRollConfig.pluginUniqueId).then(function (config) {
+                document.querySelector('#AdFolder').value = config.AdFolder || '';
+                document.querySelector('#AdsPerPlay').value = config.AdsPerPlay;
+                document.querySelector('#EnableForMovies').checked = config.EnableForMovies;
+                document.querySelector('#EnableForEpisodes').checked = config.EnableForEpisodes;
+                document.querySelector('#MidRollEpisodes').checked = config.MidRollEpisodes;
+                document.querySelector('#MidRollMovies').checked = config.MidRollMovies;
+                document.querySelector('#MovieIntervalMinutes').value = config.MovieIntervalMinutes;
+                document.querySelector('#AdsPerBreak').value = config.AdsPerBreak;
+                Dashboard.hideLoadingMsg();
+            });
+        });
+
+        document.querySelector('#AdRollConfigForm').addEventListener('submit', function (e) {
+            Dashboard.showLoadingMsg();
+            ApiClient.getPluginConfiguration(AdRollConfig.pluginUniqueId).then(function (config) {
+                config.AdFolder = document.querySelector('#AdFolder').value.trim();
+                config.AdsPerPlay = parseInt(document.querySelector('#AdsPerPlay').value, 10) || 0;
+                config.EnableForMovies = document.querySelector('#EnableForMovies').checked;
+                config.EnableForEpisodes = document.querySelector('#EnableForEpisodes').checked;
+                config.MidRollEpisodes = document.querySelector('#MidRollEpisodes').checked;
+                config.MidRollMovies = document.querySelector('#MidRollMovies').checked;
+                config.MovieIntervalMinutes = parseInt(document.querySelector('#MovieIntervalMinutes').value, 10) || 30;
+                config.AdsPerBreak = parseInt(document.querySelector('#AdsPerBreak').value, 10) || 1;
+                ApiClient.updatePluginConfiguration(AdRollConfig.pluginUniqueId, config).then(function (result) {
+                    Dashboard.processPluginConfigurationUpdateResult(result);
+                });
+            });
+            e.preventDefault();
+            return false;
+        });
+    </script>
+</div>
+</body>
+</html>
