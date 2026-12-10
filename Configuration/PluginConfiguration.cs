@@ -28,4 +28,15 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>How many ads play in each mid-roll break.</summary>
     public int AdsPerBreak { get; set; } = 1;
+
+    // ---- Web app ad UI ----
+
+    /// <summary>Seconds before the Skip Ad button unlocks. 0 = skip right away.</summary>
+    public int SkipAfterSeconds { get; set; } = 5;
+
+    /// <summary>Show "Ad in N" this many seconds before a mid-roll. 0 = off.</summary>
+    public int MidRollWarningSeconds { get; set; } = 5;
+
+    /// <summary>Yellow marks on the timeline where mid-roll breaks are.</summary>
+    public bool ShowAdMarkers { get; set; } = true;
 }

@@ -14,7 +14,8 @@ namespace Jellyfin.Plugin.AdRoll;
 /// Mid-roll ads. Watches playback progress on every session. When a viewer
 /// passes a break point, it tells their player to play
 /// [ad(s), the same video], and when the video starts again it seeks back to
-/// where the viewer left off.
+/// where the viewer left off. The web client script (client.js) can also ask
+/// for a break at the exact moment, and asks for skips.
 /// </summary>
 public sealed class MidRollService : IHostedService
 {
@@ -22,6 +23,11 @@ public sealed class MidRollService : IHostedService
 
     // Don't start a break this close to the end of a movie (credits).
     private static readonly long EndGuardTicks = 5 * TicksPerMinute;
+
+    // A break counts as "already passed" on a new video only if the viewer
+    // starts more than this far past it (so a break right at the start of
+    // playback reporting isn't swallowed).
+    private static readonly long StartGraceTicks = TimeSpan.FromSeconds(15).Ticks;
 
     private readonly ISessionManager _sessionManager;
     private readonly ILibraryManager _libraryManager;
@@ -51,6 +57,8 @@ public sealed class MidRollService : IHostedService
         return Task.CompletedTask;
     }
 
+    // ---------------------------------------------------------------- events
+
     private void OnSessionEnded(object? sender, SessionEventArgs e)
     {
         _states.TryRemove(e.SessionInfo.Id, out _);
@@ -72,16 +80,105 @@ public sealed class MidRollService : IHostedService
 
     private void OnPlaybackProgress(object? sender, PlaybackProgressEventArgs e)
     {
-        var item = e.Item;
-        var session = e.Session;
-        var config = Plugin.Instance?.Configuration;
-
-        if (item is null || session is null || config is null || AdRotation.IsAd(item) || e.PlaybackPositionTicks is not long position)
+        if (e.Item is null || e.Session is null || e.PlaybackPositionTicks is not long position)
         {
             return;
         }
 
-        var state = _states.GetOrAdd(session.Id, _ => new SessionState());
+        TryStartBreak(e.Session.Id, e.Item, position, e.IsPaused);
+    }
+
+    // ------------------------------------------------------- client requests
+
+    /// <summary>What the web client needs to draw the ad UI for its own session.</summary>
+    public ClientState? GetClientState(string deviceId, Guid userId)
+    {
+        var session = FindSession(deviceId, userId);
+        var item = session?.FullNowPlayingItem;
+        var config = Plugin.Instance?.Configuration;
+        if (session is null || item is null || config is null)
+        {
+            return null;
+        }
+
+        var isAd = AdRotation.IsAd(item);
+        var breaks = isAd ? new List<long>() : GetBreakPoints(item, config);
+        var done = new List<int>();
+
+        if (_states.TryGetValue(session.Id, out var state))
+        {
+            lock (state)
+            {
+                if (state.ItemId == item.Id)
+                {
+                    done.AddRange(state.BreaksDone);
+                }
+            }
+        }
+
+        return new ClientState
+        {
+            ItemId = item.Id,
+            IsAd = isAd,
+            RunTimeTicks = item.RunTimeTicks ?? 0,
+            PositionTicks = session.PlayState?.PositionTicks ?? 0,
+            IsPaused = session.PlayState?.IsPaused ?? false,
+            Breaks = breaks,
+            BreaksDone = done,
+            SkipAfterSeconds = Math.Max(0, config.SkipAfterSeconds),
+            WarningSeconds = Math.Max(0, config.MidRollWarningSeconds),
+            ShowMarkers = config.ShowAdMarkers
+        };
+    }
+
+    /// <summary>The web client reached a break point: start the break now.</summary>
+    public bool StartBreakFromClient(string deviceId, Guid userId, long positionTicks)
+    {
+        var session = FindSession(deviceId, userId);
+        var item = session?.FullNowPlayingItem;
+        return session is not null && item is not null && TryStartBreak(session.Id, item, positionTicks, false);
+    }
+
+    /// <summary>Skip button: move on from the current ad.</summary>
+    public async Task<bool> SkipAd(string deviceId, Guid userId)
+    {
+        var session = FindSession(deviceId, userId);
+        if (session is null || !AdRotation.IsAd(session.FullNowPlayingItem))
+        {
+            return false;
+        }
+
+        try
+        {
+            var next = new PlaystateRequest { Command = PlaystateCommand.NextTrack };
+            await _sessionManager.SendPlaystateCommand(null, session.Id, next, CancellationToken.None).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Ad Roll: could not skip ad on session {Session}", session.Id);
+            return false;
+        }
+    }
+
+    private SessionInfo? FindSession(string deviceId, Guid userId)
+    {
+        // Only the viewer's own session: nobody can skip or trigger ads for someone else.
+        return _sessionManager.Sessions.FirstOrDefault(s =>
+            string.Equals(s.DeviceId, deviceId, StringComparison.Ordinal) && s.UserId == userId);
+    }
+
+    // ------------------------------------------------------------ the break
+
+    private bool TryStartBreak(string sessionId, BaseItem item, long position, bool isPaused)
+    {
+        var config = Plugin.Instance?.Configuration;
+        if (config is null || AdRotation.IsAd(item))
+        {
+            return false;
+        }
+
+        var state = _states.GetOrAdd(sessionId, _ => new SessionState());
 
         lock (state)
         {
@@ -90,19 +187,19 @@ public sealed class MidRollService : IHostedService
             {
                 if (position < state.ResumeTicks - TicksPerMinute)
                 {
-                    _ = ResumeAfterDelay(session.Id, state, TimeSpan.Zero);
+                    _ = ResumeAfterDelay(sessionId, state, TimeSpan.Zero);
                 }
 
-                return;
+                return false;
             }
 
             var breaks = GetBreakPoints(item, config);
             if (breaks.Count == 0)
             {
-                return;
+                return false;
             }
 
-            // New video: breaks already behind the start point (e.g. resuming
+            // New video: breaks well behind the start point (e.g. resuming
             // halfway through) count as done, so we don't fire one instantly.
             if (state.ItemId != item.Id)
             {
@@ -110,18 +207,16 @@ public sealed class MidRollService : IHostedService
                 state.BreaksDone.Clear();
                 for (var i = 0; i < breaks.Count; i++)
                 {
-                    if (position >= breaks[i])
+                    if (position - StartGraceTicks >= breaks[i])
                     {
                         state.BreaksDone.Add(i);
                     }
                 }
-
-                return;
             }
 
-            if (e.IsPaused)
+            if (isPaused)
             {
-                return;
+                return false;
             }
 
             // Latest break we've passed that hasn't played yet. Passing
@@ -138,7 +233,7 @@ public sealed class MidRollService : IHostedService
 
             if (due < 0)
             {
-                return;
+                return false;
             }
 
             var adIds = AdRotation.Next(config.AdsPerBreak)
@@ -150,16 +245,17 @@ public sealed class MidRollService : IHostedService
             if (adIds.Length == 0)
             {
                 _logger.LogWarning("Ad Roll: no ad items found. Is the ad folder added as a Jellyfin library and scanned?");
-                return;
+                return false;
             }
 
             state.ResumeItemId = item.Id;
             state.ResumeTicks = position;
             state.ResumeSent = 0;
 
-            _logger.LogInformation("Ad Roll: mid-roll break {Break} in {Item} for session {Session}", due + 1, item.Name, session.Id);
+            _logger.LogInformation("Ad Roll: mid-roll break {Break} in {Item} for session {Session}", due + 1, item.Name, sessionId);
 
-            _ = SendBreak(session.Id, adIds, item.Id);
+            _ = SendBreak(sessionId, adIds, item.Id);
+            return true;
         }
     }
 
@@ -231,7 +327,7 @@ public sealed class MidRollService : IHostedService
         }
     }
 
-    private static List<long> GetBreakPoints(BaseItem item, Configuration.PluginConfiguration config)
+    public static List<long> GetBreakPoints(BaseItem item, Configuration.PluginConfiguration config)
     {
         var points = new List<long>();
         var runtime = item.RunTimeTicks ?? 0;
@@ -271,4 +367,28 @@ public sealed class MidRollService : IHostedService
 
         public int ResumeSent;
     }
+}
+
+/// <summary>Sent to the web client every second while something plays.</summary>
+public sealed class ClientState
+{
+    public Guid ItemId { get; set; }
+
+    public bool IsAd { get; set; }
+
+    public long RunTimeTicks { get; set; }
+
+    public long PositionTicks { get; set; }
+
+    public bool IsPaused { get; set; }
+
+    public List<long> Breaks { get; set; } = new();
+
+    public List<int> BreaksDone { get; set; } = new();
+
+    public int SkipAfterSeconds { get; set; }
+
+    public int WarningSeconds { get; set; }
+
+    public bool ShowMarkers { get; set; }
 }

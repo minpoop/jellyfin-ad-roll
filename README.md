@@ -85,6 +85,25 @@ seeks it back to where the viewer was.
   Seeking past one or more breaks plays a single break.
 - No movie break starts in the last 5 minutes.
 
+## YouTube-style ad display (web and desktop apps)
+
+On startup the plugin adds a small script to Jellyfin's web app. In the
+browser and the desktop app it shows:
+
+- **"Ad · 0:07"** in the corner while an ad plays.
+- **"Skip in 5"**, which turns into a **Skip Ad** button. The player's own
+  Next/Previous buttons and seeking are hidden during ads. Change the delay
+  (or set it to 0) in the plugin settings.
+- **Yellow markers** on the timeline where mid-roll breaks are.
+- **"Ad in 5"** just before a mid-roll break, which then starts right on time.
+
+After installing or updating the plugin, hard-refresh the web app
+(Ctrl+F5). If the server log says Ad Roll "couldn't edit" index.html, install
+the JavaScript Injector plugin and add the line the log shows.
+
+TV and phone apps don't get this display: they still play the ads, skippable
+with Next.
+
 ## Limitations
 
 - Mid-rolls only work on clients that accept remote control from the server.

@@ -63,6 +63,27 @@
                     <input id="AdsPerBreak" type="number" is="emby-input" min="1" max="10" />
                 </div>
 
+                <h3>Web app ad display</h3>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="SkipAfterSeconds">Seconds before an ad can be skipped</label>
+                    <input id="SkipAfterSeconds" type="number" is="emby-input" min="0" max="60" />
+                    <div class="fieldDescription">0 lets viewers skip right away.</div>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="MidRollWarningSeconds">"Ad in" warning before mid-roll breaks (seconds)</label>
+                    <input id="MidRollWarningSeconds" type="number" is="emby-input" min="0" max="30" />
+                    <div class="fieldDescription">0 turns the warning off.</div>
+                </div>
+
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label">
+                        <input id="ShowAdMarkers" type="checkbox" is="emby-checkbox" />
+                        <span>Show yellow ad markers on the timeline</span>
+                    </label>
+                </div>
+
                 <div>
                     <button is="emby-button" type="submit" class="raised button-submit block emby-button">
                         <span>Save</span>
@@ -86,6 +107,9 @@
                 document.querySelector('#MidRollMovies').checked = config.MidRollMovies;
                 document.querySelector('#MovieIntervalMinutes').value = config.MovieIntervalMinutes;
                 document.querySelector('#AdsPerBreak').value = config.AdsPerBreak;
+                document.querySelector('#SkipAfterSeconds').value = config.SkipAfterSeconds;
+                document.querySelector('#MidRollWarningSeconds').value = config.MidRollWarningSeconds;
+                document.querySelector('#ShowAdMarkers').checked = config.ShowAdMarkers;
                 Dashboard.hideLoadingMsg();
             });
         });
@@ -101,6 +125,11 @@
                 config.MidRollMovies = document.querySelector('#MidRollMovies').checked;
                 config.MovieIntervalMinutes = parseInt(document.querySelector('#MovieIntervalMinutes').value, 10) || 30;
                 config.AdsPerBreak = parseInt(document.querySelector('#AdsPerBreak').value, 10) || 1;
+                var skipAfter = parseInt(document.querySelector('#SkipAfterSeconds').value, 10);
+                config.SkipAfterSeconds = isNaN(skipAfter) ? 5 : skipAfter;
+                var warn = parseInt(document.querySelector('#MidRollWarningSeconds').value, 10);
+                config.MidRollWarningSeconds = isNaN(warn) ? 5 : warn;
+                config.ShowAdMarkers = document.querySelector('#ShowAdMarkers').checked;
                 ApiClient.updatePluginConfiguration(AdRollConfig.pluginUniqueId, config).then(function (result) {
                     Dashboard.processPluginConfigurationUpdateResult(result);
                 });

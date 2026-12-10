@@ -32,6 +32,16 @@ the first `dotnet publish -c Release -o out`.
 - Don't download or bundle copyrighted ads (e.g. brand commercials, TV network
   bumps). The owner adds their own files to the ad folder.
 
+## Web ad UI (v1.1)
+- `Web/client.js` (embedded, served at `/AdRoll/client.js`) is injected into
+  jellyfin-web's index.html by `WebClientInjector` at startup.
+- `Api/AdRollController.cs`: GET State, POST Break, POST Skip, all keyed by
+  deviceId + signed-in user (claim `Jellyfin-UserId`). MidRollService is a
+  singleton shared by the hosted service and the controller.
+- Client uses `window.ApiClient` (ajax/getUrl/deviceId), the `.osdPositionSlider`
+  value for position, and hides `.btnNextTrack/.btnPreviousTrack` during ads.
+  These jellyfin-web selectors/globals are the fragile part.
+
 ## Releases / plugin repo
 - `.github/workflows/release.yml`: on tag `v*`, builds, zips the dll, makes a
   GitHub release, and runs `.github/update_manifest.py` to add the version to

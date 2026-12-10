@@ -13,12 +13,17 @@
   <ItemGroup>
     <PackageReference Include="Jellyfin.Controller" Version="12.4.*" ExcludeAssets="runtime" />
     <PackageReference Include="Jellyfin.Model" Version="12.4.*" ExcludeAssets="runtime" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.*" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
     <None Remove="Configuration\configPage.html" />
     <EmbeddedResource Include="Configuration\configPage.html" />
+    <None Remove="Web\client.js" />
+    <EmbeddedResource Include="Web\client.js" LogicalName="Jellyfin.Plugin.AdRoll.Web.client.js" />
   </ItemGroup>
 
 </Project>
