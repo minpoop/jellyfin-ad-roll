@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "Release v1.1.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/minpoop/jellyfin-ad-roll/releases/download/v1.1.0/ad-roll_1.1.0.0.zip",
+        "checksum": "81bec275194c1b489fd90518ecf8c5d4",
+        "timestamp": "2026-12-10T05:11:49Z"
+      },
+      {
         "version": "1.0.2.0",
         "changelog": "Release v1.0.2",
         "targetAbi": "12.4.0.0",
