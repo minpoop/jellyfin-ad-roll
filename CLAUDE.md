@@ -42,6 +42,12 @@ the first `dotnet publish -c Release -o out`.
   value for position, and hides `.btnNextTrack/.btnPreviousTrack` during ads.
   These jellyfin-web selectors/globals are the fragile part.
 
+## Smooth mid-roll resume (v1.4)
+- client.js POSTs /AdRoll/AdEnding ~0.5 s before an ad ends; Skip does the
+  same. If it's the last ad of the break (state.BreakAdIds), the server sends
+  PlayNow [video] with StartPositionTicks and claims ResumeSent so the old
+  seek-after-restart fallback (still used by TV/phone apps) doesn't fire.
+
 ## Featured "mine" ads (v1.3)
 - `AdRotation`: two shuffled pools (main = files directly in AdFolder,
   featured = FeaturedAdFolder or AdFolder/mine). Each slot picks featured

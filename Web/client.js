@@ -20,6 +20,7 @@
     var adKey = null;
     var ui = null;
     var markerKey = null;
+    var endingSent = {};
 
     // ------------------------------------------------------------ helpers
 
@@ -188,11 +189,18 @@
             document.body.classList.add('adroll-ad');
             clearMarkers();
             show(ui.warn, false);
-            if (adKey !== state.ItemId) { adKey = state.ItemId; skipBusy = false; }
+            if (adKey !== state.ItemId) { adKey = state.ItemId; skipBusy = false; delete endingSent[state.ItemId]; }
 
             var t = v.currentTime || 0;
             var dur = isFinite(v.duration) && v.duration > 0 ? v.duration : state.RunTimeTicks / TICKS;
             ui.badge.textContent = 'Ad · ' + fmt(dur - t);
+
+            // Just before the ad ends, ask the server to start the video at
+            // the right spot (avoids loading it at 0:00 and then jumping).
+            if (dur - t <= 0.5 && !v.paused && !endingSent[state.ItemId]) {
+                endingSent[state.ItemId] = true;
+                send('POST', 'AdRoll/AdEnding');
+            }
             show(ui.badge, true);
 
             var wait = Math.ceil(state.SkipAfterSeconds - t);

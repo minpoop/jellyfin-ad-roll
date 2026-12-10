@@ -124,8 +124,8 @@ with Next.
 - Mid-rolls only work on clients that accept remote control from the server.
   The web app, desktop app and official Android apps do. Clients that don't
   just play on without ads (the server log will show a warning).
-- After the ad, the video restarts briefly at the beginning before jumping
-  back, so there is a short visible jump.
+- After a mid-roll, the web and desktop apps go straight back to the right
+  spot. Other apps restart the video briefly at 0:00 and then jump back.
 - A mid-roll replaces the player's queue with [ad, video]. With some clients,
   autoplay of the next episode after a break may not work.
 - Skipping: viewers press **Next** to skip an ad. Pressing **Stop** during an

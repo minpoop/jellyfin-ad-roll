@@ -71,10 +71,24 @@ public sealed class MidRollService : IHostedService
             return;
         }
 
-        if (_states.TryGetValue(e.Session.Id, out var state) && state.ResumeItemId == e.Item.Id)
+        if (!_states.TryGetValue(e.Session.Id, out var state))
         {
-            // Give the player a moment to load before seeking.
+            return;
+        }
+
+        if (state.ResumeItemId == e.Item.Id)
+        {
+            // Give the player a moment to load before seeking. (Skipped if the
+            // web client already restarted the video at the right spot.)
             _ = ResumeAfterDelay(e.Session.Id, state, TimeSpan.FromSeconds(2));
+        }
+        else if (state.ResumeItemId is not null && !AdRotation.IsAd(e.Item))
+        {
+            // The viewer left the break for something else: forget the old break.
+            lock (state)
+            {
+                state.ResumeItemId = null;
+            }
         }
     }
 
@@ -148,6 +162,12 @@ public sealed class MidRollService : IHostedService
             return false;
         }
 
+        // Last ad of a mid-roll: go straight back into the video at the right spot.
+        if (await ResumeIfLastAd(session).ConfigureAwait(false))
+        {
+            return true;
+        }
+
         try
         {
             var next = new PlaystateRequest { Command = PlaystateCommand.NextTrack };
@@ -158,6 +178,74 @@ public sealed class MidRollService : IHostedService
         {
             _logger.LogWarning(ex, "Ad Roll: could not skip ad on session {Session}", session.Id);
             return false;
+        }
+    }
+
+    /// <summary>
+    /// The web client says the current ad is about to end. If it's the last
+    /// ad of a mid-roll, start the video directly at the resume point, so it
+    /// doesn't load at 0:00 first and then jump.
+    /// </summary>
+    public Task<bool> AdEnding(string deviceId, Guid userId)
+    {
+        var session = FindSession(deviceId, userId);
+        return session is null ? Task.FromResult(false) : ResumeIfLastAd(session);
+    }
+
+    private async Task<bool> ResumeIfLastAd(SessionInfo session)
+    {
+        var current = session.FullNowPlayingItem;
+        if (current is null || !_states.TryGetValue(session.Id, out var state))
+        {
+            return false;
+        }
+
+        Guid videoId;
+        long ticks;
+        lock (state)
+        {
+            if (state.ResumeItemId is not Guid id || state.BreakAdIds.Length == 0 || state.BreakAdIds[^1] != current.Id)
+            {
+                return false;
+            }
+
+            videoId = id;
+            ticks = state.ResumeTicks;
+        }
+
+        // Claim the resume so the fallback seek doesn't also fire.
+        if (Interlocked.Exchange(ref state.ResumeSent, 1) == 1)
+        {
+            return false;
+        }
+
+        try
+        {
+            var request = new PlayRequest
+            {
+                ItemIds = new[] { videoId },
+                StartPositionTicks = ticks,
+                PlayCommand = PlayCommand.PlayNow
+            };
+
+            await _sessionManager.SendPlayCommand(null, session.Id, request, CancellationToken.None).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Ad Roll: could not resume video on session {Session}", session.Id);
+            Interlocked.Exchange(ref state.ResumeSent, 0);
+            return false;
+        }
+        finally
+        {
+            lock (state)
+            {
+                if (state.ResumeSent == 1)
+                {
+                    state.ResumeItemId = null;
+                }
+            }
         }
     }
 
@@ -251,6 +339,7 @@ public sealed class MidRollService : IHostedService
             state.ResumeItemId = item.Id;
             state.ResumeTicks = position;
             state.ResumeSent = 0;
+            state.BreakAdIds = adIds;
 
             _logger.LogInformation("Ad Roll: mid-roll break {Break} in {Item} for session {Session}", due + 1, item.Name, sessionId);
 
@@ -364,6 +453,8 @@ public sealed class MidRollService : IHostedService
         public Guid? ResumeItemId { get; set; }
 
         public long ResumeTicks { get; set; }
+
+        public Guid[] BreakAdIds { get; set; } = Array.Empty<Guid>();
 
         public int ResumeSent;
     }

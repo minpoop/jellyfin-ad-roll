@@ -77,6 +77,18 @@ public class AdRollController : ControllerBase
         return await _midRoll.SkipAd(deviceId, userId).ConfigureAwait(false) ? Ok() : NoContent();
     }
 
+    [HttpPost("AdEnding")]
+    [Authorize]
+    public async Task<ActionResult> AdEnding([FromQuery] string deviceId)
+    {
+        if (GetUserId() is not Guid userId)
+        {
+            return Unauthorized();
+        }
+
+        return await _midRoll.AdEnding(deviceId, userId).ConfigureAwait(false) ? Ok() : NoContent();
+    }
+
     private Guid? GetUserId()
     {
         var value = User.FindFirst(UserIdClaim)?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
