@@ -18,6 +18,18 @@
                 </div>
 
                 <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="FeaturedAdFolder">My ads folder</label>
+                    <input id="FeaturedAdFolder" name="FeaturedAdFolder" type="text" is="emby-input" />
+                    <div class="fieldDescription">Leave empty to use the "mine" folder inside the ad folder (e.g. /data/ads/mine).</div>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="FeaturedChancePercent">Chance each ad is one of mine (%)</label>
+                    <input id="FeaturedChancePercent" type="number" is="emby-input" min="0" max="100" />
+                    <div class="fieldDescription">10 = 1 in 10 ads. 100 = only my ads (when there are any).</div>
+                </div>
+
+                <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="AdsPerPlay">Pre-roll: ads before each video</label>
                     <input id="AdsPerPlay" name="AdsPerPlay" type="number" is="emby-input" min="0" max="10" />
                     <div class="fieldDescription">0 turns ads off.</div>
@@ -107,6 +119,8 @@
             Dashboard.showLoadingMsg();
             ApiClient.getPluginConfiguration(AdRollConfig.pluginUniqueId).then(function (config) {
                 document.querySelector('#AdFolder').value = config.AdFolder || '';
+                document.querySelector('#FeaturedAdFolder').value = config.FeaturedAdFolder || '';
+                document.querySelector('#FeaturedChancePercent').value = config.FeaturedChancePercent;
                 document.querySelector('#AdsPerPlay').value = config.AdsPerPlay;
                 document.querySelector('#EnableForMovies').checked = config.EnableForMovies;
                 document.querySelector('#EnableForEpisodes').checked = config.EnableForEpisodes;
@@ -126,6 +140,9 @@
             Dashboard.showLoadingMsg();
             ApiClient.getPluginConfiguration(AdRollConfig.pluginUniqueId).then(function (config) {
                 config.AdFolder = document.querySelector('#AdFolder').value.trim();
+                config.FeaturedAdFolder = document.querySelector('#FeaturedAdFolder').value.trim();
+                var chance = parseInt(document.querySelector('#FeaturedChancePercent').value, 10);
+                config.FeaturedChancePercent = isNaN(chance) ? 10 : Math.min(100, Math.max(0, chance));
                 config.AdsPerPlay = parseInt(document.querySelector('#AdsPerPlay').value, 10) || 0;
                 config.EnableForMovies = document.querySelector('#EnableForMovies').checked;
                 config.EnableForEpisodes = document.querySelector('#EnableForEpisodes').checked;

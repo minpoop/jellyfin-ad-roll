@@ -42,6 +42,11 @@ the first `dotnet publish -c Release -o out`.
   value for position, and hides `.btnNextTrack/.btnPreviousTrack` during ads.
   These jellyfin-web selectors/globals are the fragile part.
 
+## Featured "mine" ads (v1.3)
+- `AdRotation`: two shuffled pools (main = files directly in AdFolder,
+  featured = FeaturedAdFolder or AdFolder/mine). Each slot picks featured
+  with FeaturedChancePercent. IsAd = path inside either folder.
+
 ## Hide ads library (v1.2)
 - `HideAdsLibraryService`: finds the library whose location is the ad folder
   (`GetVirtualFolders`) and adds its id to each user's MyMediaExcludes and

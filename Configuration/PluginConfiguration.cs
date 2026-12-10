@@ -7,6 +7,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Folder on the server that holds the ad video files.</summary>
     public string AdFolder { get; set; } = string.Empty;
 
+    /// <summary>Your own ads. Empty = the "mine" folder inside the ad folder.</summary>
+    public string FeaturedAdFolder { get; set; } = string.Empty;
+
+    /// <summary>Chance (0-100) that each ad slot plays one of your own ads.</summary>
+    public int FeaturedChancePercent { get; set; } = 10;
+
     // ---- Pre-roll (before the video) ----
 
     /// <summary>How many ads to play before each video. 0 = off.</summary>

@@ -85,6 +85,14 @@ seeks it back to where the viewer was.
   Seeking past one or more breaks plays a single break.
 - No movie break starts in the last 5 minutes.
 
+## Your own ads, played more often
+
+Put your own ads in a folder called `mine` inside the ad folder (e.g.
+`\\TOWER\jellyfin\ads\mine`, which Jellyfin sees as `/data/ads/mine`).
+Each ad slot has a set chance of playing one of yours: 10% (1 in 10) by
+default, changeable in the settings. Your ads rotate among themselves, so
+each one plays before any repeats. Run a library scan after adding files.
+
 ## Ads library stays off the home screen
 
 The plugin hides the ads library from every user's **My Media** row and
