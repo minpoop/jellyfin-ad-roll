@@ -23,9 +23,9 @@ the first `dotnet publish -c Release -o out`.
   Next button. A "Skip in 5…" overlay needs client changes (not done).
 - Mid-rolls need the ad folder added as a **Home Videos** library with user access,
   because PlayRequest needs item IDs (`ILibraryManager.FindByPath`).
-- Targets Jellyfin 10.10 / net8.0. For 10.11: net9.0, packages 10.11.*,
-  Hosting 9.0.*, and the `User` alias becomes
-  `Jellyfin.Database.Implementations.Entities.User`.
+- Targets Jellyfin 12.4 (owner's server, runs on a NAS): net10.0, packages
+  12.4.*, Hosting 10.0.*, TARGET_ABI 12.4.0.0. v1.0.0 was built for 10.10 and
+  showed NotSupported.
 - Known rough edges: brief jump to 0:00 before the seek-back; only clients that
   accept remote control get mid-rolls; next-episode autoplay may break after a
   mid-roll; Stop during an ad stops playback.

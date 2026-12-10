@@ -3,9 +3,7 @@ using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using Microsoft.Extensions.Logging;
-// Jellyfin 10.10: Jellyfin.Data.Entities
-// Jellyfin 10.11: Jellyfin.Database.Implementations.Entities
-using User = Jellyfin.Data.Entities.User;
+using User = Jellyfin.Database.Implementations.Entities.User;
 
 namespace Jellyfin.Plugin.AdRoll;
 

@@ -11,8 +11,8 @@ permissions:
 
 env:
   # Jellyfin version the plugin is built for. 10.11 needs net9.0 changes too (see README).
-  TARGET_ABI: '10.10.0.0'
-  DOTNET_VERSION: '8.0.x'
+    TARGET_ABI: '12.4.0.0'
+  DOTNET_VERSION: '10.0.x'
 
 jobs:
   release:

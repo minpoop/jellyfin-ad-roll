@@ -33,12 +33,7 @@ After adding new ads, run a library scan so mid-rolls can use them.
 
 ## 3. Build
 
-You need the .NET SDK that matches your Jellyfin version:
-
-| Jellyfin | .NET SDK | Edit in the .csproj |
-|----------|----------|---------------------|
-| 10.10.x  | 8.0      | as shipped |
-| 10.11.x  | 9.0      | `net9.0`, Jellyfin packages `10.11.*`, Hosting package `9.0.*`, and in `AdIntroProvider.cs` change the `using User = ...` line to `Jellyfin.Database.Implementations.Entities.User` |
+Built for **Jellyfin 12.4** (.NET 10 SDK).
 
     dotnet publish -c Release -o out
 
