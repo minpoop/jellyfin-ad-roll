@@ -37,6 +37,9 @@ public sealed class MidRollService : IHostedService
     // Sessions whose web client plays ads itself as an overlay (last time seen).
     private readonly ConcurrentDictionary<string, DateTime> _overlaySeen = new();
 
+    // Sessions whose app runs its own ad breaks (the Ad Roll Roku app).
+    private readonly ConcurrentDictionary<string, DateTime> _selfManagedSeen = new();
+
     public MidRollService(ISessionManager sessionManager, ILibraryManager libraryManager, ILogger<MidRollService> logger)
     {
         _sessionManager = sessionManager;
@@ -66,6 +69,7 @@ public sealed class MidRollService : IHostedService
     {
         _states.TryRemove(e.SessionInfo.Id, out _);
         _overlaySeen.TryRemove(e.SessionInfo.Id, out _);
+        _selfManagedSeen.TryRemove(e.SessionInfo.Id, out _);
     }
 
     private void OnPlaybackStart(object? sender, PlaybackProgressEventArgs e)
@@ -109,19 +113,27 @@ public sealed class MidRollService : IHostedService
     // ------------------------------------------------------- client requests
 
     /// <summary>What the web client needs to draw the ad UI for its own session.</summary>
-    public ClientState? GetClientState(string deviceId, Guid userId, bool overlay)
+    public ClientState? GetClientState(string deviceId, Guid userId, bool overlay, Guid? itemId = null, bool selfManaged = false)
     {
         var session = FindSession(deviceId, userId);
-        var item = session?.FullNowPlayingItem;
+
+        // The Roku app asks about the video it's loading by id, which may not
+        // be the session's now-playing item yet.
+        var item = itemId is Guid id && id != Guid.Empty ? _libraryManager.GetItemById(id) : session?.FullNowPlayingItem;
         var config = Plugin.Instance?.Configuration;
-        if (session is null || item is null || config is null)
+        if (item is null || config is null)
         {
             return null;
         }
 
-        if (overlay && config.WebOverlayAds)
+        if (session is not null && overlay && config.WebOverlayAds)
         {
             _overlaySeen[session.Id] = DateTime.UtcNow;
+        }
+
+        if (session is not null && selfManaged)
+        {
+            _selfManagedSeen[session.Id] = DateTime.UtcNow;
         }
 
         var isAd = AdRotation.IsAd(item);
@@ -129,7 +141,7 @@ public sealed class MidRollService : IHostedService
         var breaks = isAd || adFree ? new List<long>() : GetBreakPoints(item, config);
         var done = new List<int>();
 
-        if (_states.TryGetValue(session.Id, out var state))
+        if (session is not null && _states.TryGetValue(session.Id, out var state))
         {
             lock (state)
             {
@@ -145,8 +157,8 @@ public sealed class MidRollService : IHostedService
             ItemId = item.Id,
             IsAd = isAd,
             RunTimeTicks = item.RunTimeTicks ?? 0,
-            PositionTicks = session.PlayState?.PositionTicks ?? 0,
-            IsPaused = session.PlayState?.IsPaused ?? false,
+            PositionTicks = session?.PlayState?.PositionTicks ?? 0,
+            IsPaused = session?.PlayState?.IsPaused ?? false,
             Breaks = breaks,
             BreaksDone = done,
             OverlayMode = config.WebOverlayAds,
@@ -175,10 +187,10 @@ public sealed class MidRollService : IHostedService
     }
 
     /// <summary>The web client played (or started) break number <paramref name="index"/> itself.</summary>
-    public bool MarkBreakDone(string deviceId, Guid userId, int index)
+    public bool MarkBreakDone(string deviceId, Guid userId, int index, Guid? itemId = null)
     {
         var session = FindSession(deviceId, userId);
-        var item = session?.FullNowPlayingItem;
+        var item = itemId is Guid id && id != Guid.Empty ? _libraryManager.GetItemById(id) : session?.FullNowPlayingItem;
         if (session is null || item is null || index < 0)
         {
             return false;
@@ -201,9 +213,15 @@ public sealed class MidRollService : IHostedService
 
     private bool IsOverlaySession(string sessionId)
     {
+        var window = TimeSpan.FromSeconds(8);
+        if (_selfManagedSeen.TryGetValue(sessionId, out var self) && DateTime.UtcNow - self < window)
+        {
+            return true;
+        }
+
         return Plugin.Instance?.Configuration.WebOverlayAds == true
             && _overlaySeen.TryGetValue(sessionId, out var seen)
-            && DateTime.UtcNow - seen < TimeSpan.FromSeconds(6);
+            && DateTime.UtcNow - seen < window;
     }
 
     /// <summary>The web client reached a break point: start the break now.</summary>

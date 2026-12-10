@@ -51,6 +51,12 @@ the first `dotnet publish -c Release -o out`.
 - Overlay pre-roll fires on a new non-ad item starting near 0 unless the
   previous item was a server ad (Cinema Mode intro).
 
+## Roku support (v1.7)
+- State/BreakDone take optional itemId (Roku asks about the video it loads).
+- State?selfManaged=true heartbeat (8 s) marks a session whose app runs its
+  own breaks (custom Roku app, repo jellyfin-roku-adroll); TryStartBreak then
+  never sends PlayNow to it, regardless of WebOverlayAds.
+
 ## Ad-free accounts (v1.6)
 - Config.AdFreeUsers (string[] of user ids, no dashes). AdRotation.IsAdFree
   checked in AdIntroProvider, TryStartBreak (session.UserId) and
