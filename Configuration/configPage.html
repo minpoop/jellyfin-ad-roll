@@ -56,6 +56,10 @@
                     </label>
                 </div>
 
+                <h3>Ad-free accounts</h3>
+                <div class="fieldDescription" style="margin-bottom:.8em">Ticked users never get ads: no pre-rolls, mid-rolls or ad markers.</div>
+                <div id="AdFreeUsers"><div class="fieldDescription">Loading users…</div></div>
+
                 <h3>Mid-roll ads (during the video)</h3>
 
                 <div class="checkboxContainer">
@@ -139,6 +143,22 @@
                 document.querySelector('#MidRollWarningSeconds').value = config.MidRollWarningSeconds;
                 document.querySelector('#ShowAdMarkers').checked = config.ShowAdMarkers;
                 document.querySelector('#WebOverlayAds').checked = config.WebOverlayAds;
+                var adFree = (config.AdFreeUsers || []).map(function (id) { return id.replace(/-/g, '').toLowerCase(); });
+                ApiClient.getUsers().then(function (users) {
+                    var box = document.querySelector('#AdFreeUsers');
+                    box.innerHTML = '';
+                    users.forEach(function (u) {
+                        var id = u.Id.replace(/-/g, '').toLowerCase();
+                        var row = document.createElement('div');
+                        row.className = 'checkboxContainer';
+                        row.innerHTML = '<label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="chkAdFree" /><span></span></label>';
+                        var chk = row.querySelector('input');
+                        chk.setAttribute('data-userid', id);
+                        chk.checked = adFree.indexOf(id) !== -1;
+                        row.querySelector('span').textContent = u.Name;
+                        box.appendChild(row);
+                    });
+                });
                 document.querySelector('#HideAdsLibrary').checked = config.HideAdsLibrary;
                 Dashboard.hideLoadingMsg();
             });
@@ -164,6 +184,8 @@
                 config.MidRollWarningSeconds = isNaN(warn) ? 5 : warn;
                 config.ShowAdMarkers = document.querySelector('#ShowAdMarkers').checked;
                 config.WebOverlayAds = document.querySelector('#WebOverlayAds').checked;
+                config.AdFreeUsers = Array.prototype.filter.call(document.querySelectorAll('.chkAdFree'), function (c) { return c.checked; })
+                    .map(function (c) { return c.getAttribute('data-userid'); });
                 config.HideAdsLibrary = document.querySelector('#HideAdsLibrary').checked;
                 ApiClient.updatePluginConfiguration(AdRollConfig.pluginUniqueId, config).then(function (result) {
                     Dashboard.processPluginConfigurationUpdateResult(result);

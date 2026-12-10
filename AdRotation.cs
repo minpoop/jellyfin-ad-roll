@@ -49,6 +49,13 @@ public static class AdRotation
         }
     }
 
+    /// <summary>True when this user is on the ad-free list in the settings.</summary>
+    public static bool IsAdFree(Guid userId)
+    {
+        var list = Plugin.Instance?.Configuration.AdFreeUsers;
+        return list is not null && list.Any(s => Guid.TryParse(s, out var id) && id == userId);
+    }
+
     /// <summary>True when the item is one of the ads (so ads never get ads).</summary>
     public static bool IsAd(BaseItem? item)
     {

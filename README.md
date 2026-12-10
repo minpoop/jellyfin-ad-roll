@@ -93,6 +93,11 @@ Each ad slot has a set chance of playing one of yours: 10% (1 in 10) by
 default, changeable in the settings. Your ads rotate among themselves, so
 each one plays before any repeats. Run a library scan after adding files.
 
+## Ad-free accounts
+
+In the plugin settings, tick any user under **Ad-free accounts**. They get no
+pre-rolls, mid-rolls or ad markers, on every app. Everyone else is unchanged.
+
 ## Ads library stays off the home screen
 
 The plugin hides the ads library from every user's **My Media** row and

@@ -7,6 +7,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Folder on the server that holds the ad video files.</summary>
     public string AdFolder { get; set; } = string.Empty;
 
+    /// <summary>Ids of users who never get ads.</summary>
+    public string[] AdFreeUsers { get; set; } = Array.Empty<string>();
+
     /// <summary>Your own ads. Empty = the "mine" folder inside the ad folder.</summary>
     public string FeaturedAdFolder { get; set; } = string.Empty;
 

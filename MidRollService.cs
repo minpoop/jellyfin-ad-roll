@@ -103,7 +103,7 @@ public sealed class MidRollService : IHostedService
             return;
         }
 
-        TryStartBreak(e.Session.Id, e.Item, position, e.IsPaused);
+        TryStartBreak(e.Session.Id, e.Session.UserId, e.Item, position, e.IsPaused);
     }
 
     // ------------------------------------------------------- client requests
@@ -125,7 +125,8 @@ public sealed class MidRollService : IHostedService
         }
 
         var isAd = AdRotation.IsAd(item);
-        var breaks = isAd ? new List<long>() : GetBreakPoints(item, config);
+        var adFree = AdRotation.IsAdFree(userId);
+        var breaks = isAd || adFree ? new List<long>() : GetBreakPoints(item, config);
         var done = new List<int>();
 
         if (_states.TryGetValue(session.Id, out var state))
@@ -149,7 +150,7 @@ public sealed class MidRollService : IHostedService
             Breaks = breaks,
             BreaksDone = done,
             OverlayMode = config.WebOverlayAds,
-            PreRoll = !isAd && config.AdsPerPlay > 0 && (item switch
+            PreRoll = !isAd && !adFree && config.AdsPerPlay > 0 && (item switch
             {
                 Movie => config.EnableForMovies,
                 Episode => config.EnableForEpisodes,
@@ -210,7 +211,7 @@ public sealed class MidRollService : IHostedService
     {
         var session = FindSession(deviceId, userId);
         var item = session?.FullNowPlayingItem;
-        return session is not null && item is not null && TryStartBreak(session.Id, item, positionTicks, false);
+        return session is not null && item is not null && TryStartBreak(session.Id, userId, item, positionTicks, false);
     }
 
     /// <summary>Skip button: move on from the current ad.</summary>
@@ -318,10 +319,10 @@ public sealed class MidRollService : IHostedService
 
     // ------------------------------------------------------------ the break
 
-    private bool TryStartBreak(string sessionId, BaseItem item, long position, bool isPaused)
+    private bool TryStartBreak(string sessionId, Guid userId, BaseItem item, long position, bool isPaused)
     {
         var config = Plugin.Instance?.Configuration;
-        if (config is null || AdRotation.IsAd(item))
+        if (config is null || AdRotation.IsAd(item) || AdRotation.IsAdFree(userId))
         {
             return false;
         }

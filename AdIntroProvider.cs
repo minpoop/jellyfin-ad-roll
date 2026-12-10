@@ -24,7 +24,7 @@ public class AdIntroProvider : IIntroProvider
     public Task<IEnumerable<IntroInfo>> GetIntros(BaseItem item, User user)
     {
         var config = Plugin.Instance?.Configuration;
-        if (config is null || AdRotation.IsAd(item))
+        if (config is null || AdRotation.IsAd(item) || AdRotation.IsAdFree(user.Id))
         {
             return Task.FromResult(Enumerable.Empty<IntroInfo>());
         }

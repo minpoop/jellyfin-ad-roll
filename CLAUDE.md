@@ -51,6 +51,12 @@ the first `dotnet publish -c Release -o out`.
 - Overlay pre-roll fires on a new non-ad item starting near 0 unless the
   previous item was a server ad (Cinema Mode intro).
 
+## Ad-free accounts (v1.6)
+- Config.AdFreeUsers (string[] of user ids, no dashes). AdRotation.IsAdFree
+  checked in AdIntroProvider, TryStartBreak (session.UserId) and
+  GetClientState (no breaks, no pre-roll). Settings page lists users via
+  ApiClient.getUsers().
+
 ## Smooth mid-roll resume (v1.4)
 - client.js POSTs /AdRoll/AdEnding ~0.5 s before an ad ends; Skip does the
   same. If it's the last ad of the break (state.BreakAdIds), the server sends
