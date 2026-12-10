@@ -85,6 +85,13 @@ seeks it back to where the viewer was.
   Seeking past one or more breaks plays a single break.
 - No movie break starts in the last 5 minutes.
 
+## Ads library stays off the home screen
+
+The plugin hides the ads library from every user's **My Media** row and
+**Recently Added** (checked at startup and every hour, so new users are
+covered). Users keep access to it, which mid-roll ads need. Turn this off in
+the plugin settings if you want the library visible.
+
 ## YouTube-style ad display (web and desktop apps)
 
 On startup the plugin adds a small script to Jellyfin's web app. In the

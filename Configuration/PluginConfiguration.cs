@@ -39,4 +39,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Yellow marks on the timeline where mid-roll breaks are.</summary>
     public bool ShowAdMarkers { get; set; } = true;
+
+    /// <summary>Keep the ads library out of every user's My Media and Recently Added.</summary>
+    public bool HideAdsLibrary { get; set; } = true;
 }

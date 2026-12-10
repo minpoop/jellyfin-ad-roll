@@ -37,6 +37,13 @@
                     </label>
                 </div>
 
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label">
+                        <input id="HideAdsLibrary" type="checkbox" is="emby-checkbox" />
+                        <span>Hide the ads library from everyone's home screen</span>
+                    </label>
+                </div>
+
                 <h3>Mid-roll ads (during the video)</h3>
 
                 <div class="checkboxContainer">
@@ -110,6 +117,7 @@
                 document.querySelector('#SkipAfterSeconds').value = config.SkipAfterSeconds;
                 document.querySelector('#MidRollWarningSeconds').value = config.MidRollWarningSeconds;
                 document.querySelector('#ShowAdMarkers').checked = config.ShowAdMarkers;
+                document.querySelector('#HideAdsLibrary').checked = config.HideAdsLibrary;
                 Dashboard.hideLoadingMsg();
             });
         });
@@ -130,6 +138,7 @@
                 var warn = parseInt(document.querySelector('#MidRollWarningSeconds').value, 10);
                 config.MidRollWarningSeconds = isNaN(warn) ? 5 : warn;
                 config.ShowAdMarkers = document.querySelector('#ShowAdMarkers').checked;
+                config.HideAdsLibrary = document.querySelector('#HideAdsLibrary').checked;
                 ApiClient.updatePluginConfiguration(AdRollConfig.pluginUniqueId, config).then(function (result) {
                     Dashboard.processPluginConfigurationUpdateResult(result);
                 });

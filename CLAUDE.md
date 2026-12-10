@@ -42,6 +42,11 @@ the first `dotnet publish -c Release -o out`.
   value for position, and hides `.btnNextTrack/.btnPreviousTrack` during ads.
   These jellyfin-web selectors/globals are the fragile part.
 
+## Hide ads library (v1.2)
+- `HideAdsLibraryService`: finds the library whose location is the ad folder
+  (`GetVirtualFolders`) and adds its id to each user's MyMediaExcludes and
+  LatestItemExcludes (`Jellyfin.Data` SetPreference, `IUserManager.GetUsers`).
+
 ## Releases / plugin repo
 - `.github/workflows/release.yml`: on tag `v*`, builds, zips the dll, makes a
   GitHub release, and runs `.github/update_manifest.py` to add the version to

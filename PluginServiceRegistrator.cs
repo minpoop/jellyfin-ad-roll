@@ -13,5 +13,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<MidRollService>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<MidRollService>());
         serviceCollection.AddHostedService<WebClientInjector>();
+        serviceCollection.AddHostedService<HideAdsLibraryService>();
     }
 }
