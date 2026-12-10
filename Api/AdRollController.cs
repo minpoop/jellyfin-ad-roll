@@ -42,15 +42,34 @@ public class AdRollController : ControllerBase
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public ActionResult<ClientState> GetState([FromQuery] string deviceId)
+    public ActionResult<ClientState> GetState([FromQuery] string deviceId, [FromQuery] bool overlay = false)
     {
         if (GetUserId() is not Guid userId)
         {
             return Unauthorized();
         }
 
-        var state = _midRoll.GetClientState(deviceId, userId);
+        var state = _midRoll.GetClientState(deviceId, userId, overlay);
         return state is null ? NoContent() : Ok(state);
+    }
+
+    [HttpGet("NextAds")]
+    [Authorize]
+    public ActionResult<List<Guid>> NextAds([FromQuery] int count = 1)
+    {
+        return Ok(_midRoll.NextAdIds(count));
+    }
+
+    [HttpPost("BreakDone")]
+    [Authorize]
+    public ActionResult BreakDone([FromQuery] string deviceId, [FromQuery] int index)
+    {
+        if (GetUserId() is not Guid userId)
+        {
+            return Unauthorized();
+        }
+
+        return _midRoll.MarkBreakDone(deviceId, userId, index) ? Ok() : NoContent();
     }
 
     [HttpPost("Break")]

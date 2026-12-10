@@ -37,6 +37,12 @@ public class PluginConfiguration : BasePluginConfiguration
 
     // ---- Web app ad UI ----
 
+    /// <summary>
+    /// Web/desktop app plays ads in a layer over the paused video instead of
+    /// switching videos, so going back to the show is instant.
+    /// </summary>
+    public bool WebOverlayAds { get; set; } = true;
+
     /// <summary>Seconds before the Skip Ad button unlocks. 0 = skip right away.</summary>
     public int SkipAfterSeconds { get; set; } = 5;
 

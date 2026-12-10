@@ -42,6 +42,15 @@ the first `dotnet publish -c Release -o out`.
   value for position, and hides `.btnNextTrack/.btnPreviousTrack` during ads.
   These jellyfin-web selectors/globals are the fragile part.
 
+## Overlay ads (v1.5)
+- WebOverlayAds (default on): client.js pauses the jellyfin-web <video>, plays
+  ads in its own full-screen #adroll-video (blobs fetched from
+  /Videos/{id}/stream?static=true, prefetched ~warning+10 s early), resumes.
+- State?overlay=true marks the session; TryStartBreak then never sends
+  PlayNow for it (6 s heartbeat). Client calls /AdRoll/BreakDone, /NextAds.
+- Overlay pre-roll fires on a new non-ad item starting near 0 unless the
+  previous item was a server ad (Cinema Mode intro).
+
 ## Smooth mid-roll resume (v1.4)
 - client.js POSTs /AdRoll/AdEnding ~0.5 s before an ad ends; Skip does the
   same. If it's the last ad of the break (state.BreakAdIds), the server sends

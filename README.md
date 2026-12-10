@@ -100,6 +100,25 @@ The plugin hides the ads library from every user's **My Media** row and
 covered). Users keep access to it, which mid-roll ads need. Turn this off in
 the plugin settings if you want the library visible.
 
+## Overlay ads (web and desktop apps)
+
+With **"Play ads as an overlay"** on (the default), the web and desktop apps
+pause the show and play the ad in a layer on top of it. The show never
+reloads, so going back to it is instant, and each ad is downloaded a few
+seconds early so it starts instantly too.
+
+- Ads must be in a format browsers can play: MP4 (H.264 video, AAC audio).
+  Others are skipped. The ffmpeg command below converts a folder.
+- Pre-rolls work without Cinema Mode here. You can turn Cinema Mode off in
+  the browser; if it's on, the normal pre-roll plays instead (never both).
+- TV and phone apps keep working the old way.
+
+Convert every ad in the folder to browser-friendly MP4 (Windows cmd):
+
+    pushd \\TOWER\jellyfin\ads
+    mkdir fixed
+    for %f in (*.*) do ffmpeg -i "%f" -c:v libx264 -preset veryfast -crf 20 -c:a aac -b:a 160k -movflags +faststart "fixed\%~nf.mp4"
+
 ## YouTube-style ad display (web and desktop apps)
 
 On startup the plugin adds a small script to Jellyfin's web app. In the

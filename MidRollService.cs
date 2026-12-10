@@ -34,6 +34,9 @@ public sealed class MidRollService : IHostedService
     private readonly ILogger<MidRollService> _logger;
     private readonly ConcurrentDictionary<string, SessionState> _states = new();
 
+    // Sessions whose web client plays ads itself as an overlay (last time seen).
+    private readonly ConcurrentDictionary<string, DateTime> _overlaySeen = new();
+
     public MidRollService(ISessionManager sessionManager, ILibraryManager libraryManager, ILogger<MidRollService> logger)
     {
         _sessionManager = sessionManager;
@@ -62,6 +65,7 @@ public sealed class MidRollService : IHostedService
     private void OnSessionEnded(object? sender, SessionEventArgs e)
     {
         _states.TryRemove(e.SessionInfo.Id, out _);
+        _overlaySeen.TryRemove(e.SessionInfo.Id, out _);
     }
 
     private void OnPlaybackStart(object? sender, PlaybackProgressEventArgs e)
@@ -105,7 +109,7 @@ public sealed class MidRollService : IHostedService
     // ------------------------------------------------------- client requests
 
     /// <summary>What the web client needs to draw the ad UI for its own session.</summary>
-    public ClientState? GetClientState(string deviceId, Guid userId)
+    public ClientState? GetClientState(string deviceId, Guid userId, bool overlay)
     {
         var session = FindSession(deviceId, userId);
         var item = session?.FullNowPlayingItem;
@@ -113,6 +117,11 @@ public sealed class MidRollService : IHostedService
         if (session is null || item is null || config is null)
         {
             return null;
+        }
+
+        if (overlay && config.WebOverlayAds)
+        {
+            _overlaySeen[session.Id] = DateTime.UtcNow;
         }
 
         var isAd = AdRotation.IsAd(item);
@@ -139,10 +148,61 @@ public sealed class MidRollService : IHostedService
             IsPaused = session.PlayState?.IsPaused ?? false,
             Breaks = breaks,
             BreaksDone = done,
+            OverlayMode = config.WebOverlayAds,
+            PreRoll = !isAd && config.AdsPerPlay > 0 && (item switch
+            {
+                Movie => config.EnableForMovies,
+                Episode => config.EnableForEpisodes,
+                _ => false
+            }),
+            AdsPerPlay = Math.Max(0, config.AdsPerPlay),
+            AdsPerBreak = Math.Max(1, config.AdsPerBreak),
             SkipAfterSeconds = Math.Max(0, config.SkipAfterSeconds),
             WarningSeconds = Math.Max(0, config.MidRollWarningSeconds),
             ShowMarkers = config.ShowAdMarkers
         };
+    }
+
+    /// <summary>Ad items for the web client to play itself as an overlay.</summary>
+    public List<Guid> NextAdIds(int count)
+    {
+        return AdRotation.Next(Math.Clamp(count, 1, 10))
+            .Select(path => _libraryManager.FindByPath(path, false))
+            .Where(ad => ad is not null)
+            .Select(ad => ad!.Id)
+            .ToList();
+    }
+
+    /// <summary>The web client played (or started) break number <paramref name="index"/> itself.</summary>
+    public bool MarkBreakDone(string deviceId, Guid userId, int index)
+    {
+        var session = FindSession(deviceId, userId);
+        var item = session?.FullNowPlayingItem;
+        if (session is null || item is null || index < 0)
+        {
+            return false;
+        }
+
+        var state = _states.GetOrAdd(session.Id, _ => new SessionState());
+        lock (state)
+        {
+            if (state.ItemId != item.Id)
+            {
+                state.ItemId = item.Id;
+                state.BreaksDone.Clear();
+            }
+
+            state.BreaksDone.Add(index);
+        }
+
+        return true;
+    }
+
+    private bool IsOverlaySession(string sessionId)
+    {
+        return Plugin.Instance?.Configuration.WebOverlayAds == true
+            && _overlaySeen.TryGetValue(sessionId, out var seen)
+            && DateTime.UtcNow - seen < TimeSpan.FromSeconds(6);
     }
 
     /// <summary>The web client reached a break point: start the break now.</summary>
@@ -300,6 +360,12 @@ public sealed class MidRollService : IHostedService
                         state.BreaksDone.Add(i);
                     }
                 }
+            }
+
+            // This viewer's web app plays the ads itself as an overlay.
+            if (IsOverlaySession(sessionId))
+            {
+                return false;
             }
 
             if (isPaused)
@@ -466,6 +532,14 @@ public sealed class ClientState
     public Guid ItemId { get; set; }
 
     public bool IsAd { get; set; }
+
+    public bool OverlayMode { get; set; }
+
+    public bool PreRoll { get; set; }
+
+    public int AdsPerPlay { get; set; }
+
+    public int AdsPerBreak { get; set; }
 
     public long RunTimeTicks { get; set; }
 

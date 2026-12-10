@@ -84,6 +84,13 @@
 
                 <h3>Web app ad display</h3>
 
+                <div class="checkboxContainer">
+                    <label class="emby-checkbox-label">
+                        <input id="WebOverlayAds" type="checkbox" is="emby-checkbox" />
+                        <span>Play ads as an overlay in the web and desktop apps (instant return to the show)</span>
+                    </label>
+                </div>
+
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="SkipAfterSeconds">Seconds before an ad can be skipped</label>
                     <input id="SkipAfterSeconds" type="number" is="emby-input" min="0" max="60" />
@@ -131,6 +138,7 @@
                 document.querySelector('#SkipAfterSeconds').value = config.SkipAfterSeconds;
                 document.querySelector('#MidRollWarningSeconds').value = config.MidRollWarningSeconds;
                 document.querySelector('#ShowAdMarkers').checked = config.ShowAdMarkers;
+                document.querySelector('#WebOverlayAds').checked = config.WebOverlayAds;
                 document.querySelector('#HideAdsLibrary').checked = config.HideAdsLibrary;
                 Dashboard.hideLoadingMsg();
             });
@@ -155,6 +163,7 @@
                 var warn = parseInt(document.querySelector('#MidRollWarningSeconds').value, 10);
                 config.MidRollWarningSeconds = isNaN(warn) ? 5 : warn;
                 config.ShowAdMarkers = document.querySelector('#ShowAdMarkers').checked;
+                config.WebOverlayAds = document.querySelector('#WebOverlayAds').checked;
                 config.HideAdsLibrary = document.querySelector('#HideAdsLibrary').checked;
                 ApiClient.updatePluginConfiguration(AdRollConfig.pluginUniqueId, config).then(function (result) {
                     Dashboard.processPluginConfigurationUpdateResult(result);
